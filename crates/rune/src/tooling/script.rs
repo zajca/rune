@@ -151,6 +151,10 @@ pub(crate) fn parse_script(list: Value) -> Vec<Ev> {
             crate::PointerButton::Secondary => (Kind::SecondaryDown, Kind::SecondaryUp),
             b => (Kind::ButtonDown(b), Kind::ButtonUp(b)),
         };
+        // `"wait_s": N` on an event at a key holds the script until the element exists, N seconds at most.
+        if let (Pos::Key(key), Some(wait)) = (&pos, e["wait_s"].as_f64()) {
+            out.push(Ev { t, kind: Kind::AwaitKey(key.clone(), wait.max(0.0)), pos: Pos::Rel(0.0, 0.0) });
+        }
         // A gesture at an element or point moves the pointer there first.
         let gesture_at = |out: &mut Vec<Ev>, pos: &Pos| if !matches!(pos, Pos::Rel(..)) { out.push(Ev { t, kind: Kind::Move, pos: pos.clone() }) };
         match ty {

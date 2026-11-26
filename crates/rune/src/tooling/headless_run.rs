@@ -108,6 +108,8 @@ pub struct TimedEvent {
 pub enum ScriptEvent {
     /// `{"type": "mark", "name": …}`: a named point in time with no input effect.
     Mark(String),
+    /// `"wait_s": N` on an event at a key: the script holds until that element exists, `wait_s` seconds at most.
+    AwaitKey { key: String, wait_s: f64 },
     /// A logical key; `repeat` is a held key's auto-repeat.
     Key { key: KeyEvent, repeat: bool },
     /// `{"type": "key-up"}`: a logical key's release.

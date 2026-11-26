@@ -80,6 +80,10 @@ struct HeadlessConfig {
     menus: crate::native_menu::MenuGuard,
 }
 
+/// How long a script waiting for an element (`Kind::AwaitKey`) rests between two looks.
+#[cfg(not(target_arch = "wasm32"))]
+const AWAIT_POLL: std::time::Duration = std::time::Duration::from_millis(20);
+
 fn wait_for_profiler() -> Instant {
     // RUNE_HEADLESS_WAIT=SECS holds the run before it starts, so a sampling profiler can attach.
     #[cfg(not(target_arch = "wasm32"))]
@@ -383,6 +387,20 @@ fn run_headless(prep: HeadlessPrep, config: HeadlessConfig, app: &mut dyn Headle
                     std::io::stdout().flush().ok();
                 }
                 Kind::Mark(_) => {}
+                // Frames at a stopped clock apply the app's queued updates (a reply that mounts the element) without
+                // moving any animation; the script's own time does not advance.
+                Kind::AwaitKey(key, wait_s) => {
+                    let started = crate::time::now();
+                    while app.rt().find(key).is_none() {
+                        if started.elapsed().as_secs_f64() >= *wait_s {
+                            die(&format!("script: no element with key {key:?} after {wait_s} s"));
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        std::thread::sleep(AWAIT_POLL);
+                        app.drain_updates(&mut menus);
+                        app.frame(0.0);
+                    }
+                }
                 // The one window always shows here.
                 Kind::Reopen => app.run_reopen(),
                 Kind::CloseRequest => { let _ = app.run_close_request(); }

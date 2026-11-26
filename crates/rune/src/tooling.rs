@@ -397,6 +397,11 @@ pub(crate) enum Pos {
 pub(crate) enum Kind {
     /// A named time with no input effect.
     Mark(String),
+    /// Holds the script until the element with this key exists, at most this many seconds
+    /// (`"wait_s"` on an event that targets a key). The headless `--script` run keeps pumping
+    /// frames at a stopped clock meanwhile and fails naming the key when the time is up; other
+    /// hosts do not wait.
+    AwaitKey(String, f64),
     Focus(bool),
     /// The app reopened (macOS: its Dock icon clicked).
     Reopen,
@@ -502,7 +507,7 @@ pub(crate) fn script_input(
         Kind::ButtonUp(b) => core.button_up(app, x, y, *b),
         Kind::KeyUp(k) => { core.key_up(app, k.clone()); }
         Kind::PhysicalKey(event, k, base) => core.physical_key_input(app, event.clone(), k.clone(), *base),
-        Kind::Mark(_) | Kind::Reopen | Kind::CloseRequest | Kind::QuitRequest | Kind::OpenUrl(_) | Kind::OpenFiles(_) | Kind::Menu(_) | Kind::PopupMenu(_)
+        Kind::Mark(_) | Kind::AwaitKey(..) | Kind::Reopen | Kind::CloseRequest | Kind::QuitRequest | Kind::OpenUrl(_) | Kind::OpenFiles(_) | Kind::Menu(_) | Kind::PopupMenu(_)
         | Kind::FileDialog(_) | Kind::FileDialogFiles(_) | Kind::Shortcut(_) | Kind::Resize(..) => return false,
     }
     true
@@ -600,6 +605,7 @@ impl Ev {
             Kind::Reopen => ScriptEvent::Reopen,
             Kind::CloseRequest => ScriptEvent::CloseRequest,
             Kind::QuitRequest => ScriptEvent::QuitRequest,
+            Kind::AwaitKey(key, wait_s) => ScriptEvent::AwaitKey { key: key.clone(), wait_s: *wait_s },
             Kind::OpenUrl(url) => ScriptEvent::OpenUrl(url.clone()),
             Kind::OpenFiles(paths) => ScriptEvent::OpenFiles(paths.clone()),
             Kind::Menu(item) => ScriptEvent::Menu(item.clone()),

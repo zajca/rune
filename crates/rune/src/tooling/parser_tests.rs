@@ -264,3 +264,16 @@ fn scripts_drive_wheels_pinches_other_buttons_and_key_releases() {
     assert!(matches!(last.public().event, ScriptEvent::KeyUp(_)));
     assert!(matches!(script[1].public().event, ScriptEvent::Pointer { action: PointerAction::Wheel(_), .. }));
 }
+
+#[test]
+fn wait_s_on_an_event_at_a_key_holds_the_script_until_the_element_exists() {
+    let script = parse_script(json!([
+        {"t": 1.0, "type": "tap", "key": "late", "wait_s": 5.0},
+        {"t": 2.0, "type": "tap", "key": "now"},
+        {"t": 3.0, "type": "tap", "x": 4, "y": 5, "wait_s": 5.0},
+    ]));
+    let kinds: Vec<_> = script.iter().map(|e| format!("{:?}", e.kind)).collect();
+    assert_eq!(kinds, [r#"AwaitKey("late", 5.0)"#, "Move", "Down", "Up", "Move", "Down", "Up", "Move", "Down", "Up"]);
+    assert_eq!(script[0].t, 1.0, "the wait sits at the event's own time, before its pointer events");
+    assert!(matches!(script[0].public().event, ScriptEvent::AwaitKey { ref key, wait_s } if key == "late" && wait_s == 5.0));
+}
